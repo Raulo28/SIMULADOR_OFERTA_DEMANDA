@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Oferta y Demanda</title>
+<style>
+  :root{
+    --papel:        #F7F3E9;
+    --papel-borde:  #E4DCC8;
+    --grilla:       #CFE0EC;
+    --tinta:        #2B3445;
+    --tinta-suave:  #5C6B7A;
+    --demanda:      #D1495B;
+    --oferta:       #2E86AB;
+    --equilibrio:   #D9A23B;
+    --escasez-bg:   #FBE7E4;
+    --escasez-txt:  #B23A2E;
+    --excedente-bg: #E3F0FB;
+    --excedente-txt:#1F5C82;
+    --eq-bg:        #FCF1D9;
+    --eq-txt:       #9C7416;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--tinta);
+    background: linear-gradient(180deg, #EFEAE0 0%, #E9E3D6 100%);
+    padding: 24px;
+  }
+
+  .hoja{
+    max-width: 880px;
+    margin: 0 auto;
+    background: var(--papel);
+    border: 1px solid var(--papel-borde);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(43,52,69,0.10);
+    padding: 28px 32px 36px;
+  }
+
+  h1{
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 28px;
+    letter-spacing: 0.5px;
+    margin: 0 0 4px;
+    border-bottom: 3px solid var(--equilibrio);
+    display: inline-block;
+    padding-bottom: 4px;
+  }
+
+  .subtitulo{
+    color: var(--tinta-suave);
+    font-size: 14px;
+    margin: 10px 0 24px;
+  }
+
+  .controles{
+    display:flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    background: #FFFFFF;
+    border: 1px solid var(--papel-borde);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  .campo{
+    display:flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .campo label{
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--tinta-suave);
+  }
+
+  .campo input{
+    width: 150px;
+    padding: 8px 10px;
+    border: 1px solid #C7CDD6;
+    border-radius: 6px;
+    font-size: 15px;
+    font-family: inherit;
+  }
+
+  .campo small{
+    color: var(--tinta-suave);
+    font-size: 11px;
+  }
+
+  button{
+    background: var(--tinta);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button:hover{ background: #1d2433; }
+
+  .error{
+    color: var(--escasez-txt);
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 18px;
+  }
+
+  .titulo-mercado{
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: 19px;
+    color: var(--tinta);
+    text-align: center;
+    margin: 0 0 10px;
+    min-height: 26px;
+  }
+  .titulo-mercado.vacio{
+    color: var(--tinta-suave);
+    font-style: normal;
+    font-size: 13px;
+  }
+
+  /* --- disposición principal: gráfico a la izquierda, leyenda al costado --- */
+  .fila-principal{
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+  }
+  .columna-grafico{
+    flex: 1 1 64%;
+    min-width: 0; /* permite que el SVG se achique correctamente */
+  }
+  .columna-leyenda{
+    flex: 1 1 32%;
+    min-width: 220px;
+    display: flex;
+  }
+  .columna-leyenda .leyenda{
+    width: 100%;
+  }
+
+  @media (max-width: 760px){
+    .fila-principal{
+      flex-direction: column;
+    }
+    .columna-leyenda{
+      min-width: 0;
+    }
+  }
+
+  /* --- gráfico --- */
+  .grafico-cont{
+    background:
+      linear-gradient(var(--grilla) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grilla) 1px, transparent 1px);
+    background-size: 32.5px 37px;
+    background-color: #FFFFFF;
+    border: 1px solid var(--papel-borde);
+    border-radius: 10px;
+    padding: 6px;
+    margin-bottom: 18px;
+  }
+
+  svg{ display:block; width:100%; height:auto; }
+
+  .etiqueta-eje{
+    font-size: 11px;
+    fill: var(--tinta-suave);
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .titulo-eje{
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--tinta);
+  }
+  .anotacion{
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: 14px;
+  }
+
+  /* --- slider --- */
+  .panel-slider{
+    background:#FFFFFF;
+    border: 1px solid var(--papel-borde);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .panel-slider .fila{
+    display:flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+  .panel-slider .fila strong{
+    font-size: 18px;
+  }
+  input[type=range]{
+    width: 100%;
+    accent-color: var(--equilibrio);
+  }
+
+  /* --- leyenda dinámica --- */
+  .leyenda{
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-size: 15px;
+    line-height: 1.5;
+    transition: background 0.2s ease, color 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .leyenda h3{
+    margin: 0 0 6px;
+    font-size: 15px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .leyenda .detalle{
+    margin-top: 8px;
+    font-size: 13px;
+    opacity: 0.85;
+  }
+
+  .leyenda.escasez{   background: var(--escasez-bg);   color: var(--escasez-txt); }
+  .leyenda.excedente{ background: var(--excedente-bg); color: var(--excedente-txt); }
+  .leyenda.equilibrio{background: var(--eq-bg);         color: var(--eq-txt); }
+  .leyenda.vacio{ background:#F1EEE6; color: var(--tinta-suave); }
+
+  @media (max-width: 560px){
+    .hoja{ padding: 18px; }
+    .campo input{ width: 120px; }
+  }
+</style>
+</head>
+<body>
+<div class="hoja">
+
+  <h1>Oferta y Demanda</h1>
+  <p class="subtitulo">
+    Ingresá el precio y la cantidad de equilibrio que conocés del mercado.
+    El simulador traza las curvas de oferta y demanda que se cruzan exactamente en ese punto.
+    Después movés el deslizador para explorar qué pasa con el mercado a otros precios.
+  </p>
+
+  <!-- ===================== CONTROLES DE ENTRADA ===================== -->
+  <div class="controles">
+    <div class="campo">
+      <label for="inputProducto">Nombre del producto</label>
+      <input type="text" id="inputProducto" maxlength="40" placeholder="Ej: Manzanas">
+      <small>Aparece como título del gráfico</small>
+    </div>
+    <div class="campo">
+      <label for="inputPrecio">Precio de equilibrio (P*)</label>
+      <input type="number" id="inputPrecio" min="1" max="999999" step="1" placeholder="Ej: 1500">
+      <small>Entre 1 y 999.999</small>
+    </div>
+    <div class="campo">
+      <label for="inputCantidad">Cantidad de equilibrio (Q*)</label>
+      <input type="number" id="inputCantidad" min="1" max="99" step="1" placeholder="Ej: 40">
+      <small>Entre 1 y 99 unidades</small>
+    </div>
+    <button id="btnGenerar">Generar gráfico</button>
+    <div class="error" id="msgError"></div>
+  </div>
+
+  <!-- ===================== TÍTULO DEL PRODUCTO ===================== -->
+  <h2 class="titulo-mercado vacio" id="tituloMercado">Completá el nombre del producto y generá el gráfico</h2>
+
+  <!-- ===================== GRÁFICO + LEYENDA (en columnas) ===================== -->
+  <div class="fila-principal">
+
+    <div class="columna-grafico">
+      <!-- Gráfico SVG -->
+      <div class="grafico-cont">
+        <svg id="svgGrafico" viewBox="0 0 760 460" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <!-- Slider de precio -->
+      <div class="panel-slider">
+        <div class="fila">
+          <span>Precio actual del mercado</span>
+          <strong id="lblPrecioActual">—</strong>
+        </div>
+        <input type="range" id="sliderPrecio" min="0" max="100" step="1" value="0" disabled>
+      </div>
+    </div>
+
+    <!-- Leyenda dinámica, al costado del gráfico en pantallas grandes -->
+    <div class="columna-leyenda">
+      <div class="leyenda vacio" id="leyenda">
+        <h3>Estado del mercado</h3>
+        <p id="leyendaTexto">Ingresá un precio y una cantidad de equilibrio y presioná "Generar gráfico" para empezar.</p>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+/* =================================================================
+   SIMULADOR DE OFERTA Y DEMANDA
+   =================================================================
+   ESTRUCTURA GENERAL
+   1. CONSTANTES Y VARIABLES GLOBALES
+   2. FUNCIONES DE LECTURA Y VALIDACIÓN DE DATOS
+   3. CÁLCULO DEL MODELO (rectas de oferta y demanda)
+   4. FUNCIONES DE ESCALA (coordenadas económicas -> píxeles SVG)
+   5. DIBUJO DEL GRÁFICO (ejes, grilla, curvas, punto de equilibrio)
+   6. SLIDER DE PRECIO Y LEYENDA DINÁMICA
+   7. EVENTOS
+   ================================================================= */
+
+
+/* -----------------------------------------------------------------
+   1. CONSTANTES Y VARIABLES GLOBALES
+   ----------------------------------------------------------------- */
+
+// Límites que puede ingresar el alumno (pedido del enunciado)
+const CANTIDAD_MAXIMA = 100;     // eje X: de 0 a 100 unidades
+const PRECIO_MAXIMO_INGRESO = 999999; // tope para el precio de equilibrio
+
+// Geometría del gráfico SVG (en unidades de su viewBox)
+const SVG = {
+  ancho: 760,
+  alto: 460,
+  margenIzq: 90,
+  margenDer: 30,
+  margenSup: 30,
+  margenInf: 55
+};
+SVG.anchoGrafico = SVG.ancho - SVG.margenIzq - SVG.margenDer;
+SVG.altoGrafico  = SVG.alto  - SVG.margenSup - SVG.margenInf;
+
+// Estado del modelo económico (se calcula al presionar "Generar gráfico")
+let Qeq = null;            // cantidad de equilibrio ingresada por el alumno
+let Peq = null;            // precio de equilibrio ingresado por el alumno
+let nombreProducto = '';   // nombre del producto que escribe el alumno
+let pendienteDemanda = 0;  // pendiente de la recta de demanda (negativa)
+let ordenadaDemanda  = 0;  // precio al que la demanda corta el eje vertical (Q=0)
+let pendienteOferta  = 0;  // pendiente de la recta de oferta (pasa por el origen)
+let precioEjeMax     = 0;  // valor máximo que se muestra en el eje de precios
+let modeloListo = false;   // true una vez que el modelo fue generado
+
+// Referencias a elementos del DOM
+const elInputProducto = document.getElementById('inputProducto');
+const elTituloMercado  = document.getElementById('tituloMercado');
+const elInputPrecio   = document.getElementById('inputPrecio');
+const elInputCantidad = document.getElementById('inputCantidad');
+const elBtnGenerar    = document.getElementById('btnGenerar');
+const elMsgError      = document.getElementById('msgError');
+const elSvg           = document.getElementById('svgGrafico');
+const elSlider        = document.getElementById('sliderPrecio');
+const elLblPrecio     = document.getElementById('lblPrecioActual');
+const elLeyenda       = document.getElementById('leyenda');
+const elLeyendaTexto  = document.getElementById('leyendaTexto');
+
+
+/* -----------------------------------------------------------------
+   2. FUNCIONES DE LECTURA Y VALIDACIÓN DE DATOS
+   ----------------------------------------------------------------- */
+
+// Valida los dos campos de entrada. Devuelve true/false e informa el
+// motivo del error en pantalla (elMsgError).
+function validarEntradas(){
+  const precio = Number(elInputPrecio.value);
+  const cantidad = Number(elInputCantidad.value);
+
+  elMsgError.textContent = '';
+
+  if(!Number.isFinite(precio) || precio < 1 || precio > PRECIO_MAXIMO_INGRESO){
+    elMsgError.textContent = `El precio debe ser un número entre 1 y ${PRECIO_MAXIMO_INGRESO.toLocaleString('es-AR')}.`;
+    return false;
+  }
+  if(!Number.isInteger(cantidad) || cantidad < 1 || cantidad > CANTIDAD_MAXIMA - 1){
+    elMsgError.textContent = `La cantidad debe ser un número entero entre 1 y ${CANTIDAD_MAXIMA - 1}.`;
+    return false;
+  }
+
+  // El nombre del producto es opcional: si no se completa, se usa "Producto"
+  const nombre = elInputProducto.value.trim();
+  nombreProducto = nombre === '' ? 'Producto' : nombre;
+
+  Peq = precio;
+  Qeq = cantidad;
+  return true;
+}
+
+
+/* -----------------------------------------------------------------
+   3. CÁLCULO DEL MODELO (rectas de oferta y demanda)
+   -----------------------------------------------------------------
+   Se construyen dos rectas lineales que se cruzan exactamente en el
+   punto de equilibrio (Qeq, Peq):
+
+   DEMANDA: pasa por (Qeq, Peq) y por (CANTIDAD_MAXIMA, 0)
+            -> a precio 0 se demandaría la cantidad máxima posible.
+            P(Q) = ordenadaDemanda + pendienteDemanda * Q
+
+   OFERTA:  pasa por (0, 0) y por (Qeq, Peq)
+            -> a precio 0 nadie está dispuesto a ofrecer nada.
+            P(Q) = pendienteOferta * Q
+   ----------------------------------------------------------------- */
+function calcularModelo(){
+  // Pendiente de la demanda (siempre negativa)
+  pendienteDemanda = (0 - Peq) / (CANTIDAD_MAXIMA - Qeq);
+  // Ordenada al origen de la demanda (precio cuando Q = 0)
+  ordenadaDemanda = Peq - pendienteDemanda * Qeq;
+
+  // Pendiente de la oferta (recta por el origen)
+  pendienteOferta = Peq / Qeq;
+
+  // Precio máximo a mostrar en el eje vertical: el mayor entre lo que
+  // vale la demanda en Q=0, lo que vale la oferta en Q=100 y el propio
+  // precio de equilibrio, con un 15% de margen visual.
+  const precioOfertaEnMax = pendienteOferta * CANTIDAD_MAXIMA;
+  precioEjeMax = Math.max(ordenadaDemanda, precioOfertaEnMax, Peq) * 1.15;
+}
+
+// Precio sobre la curva de demanda para una cantidad Q
+function precioDemanda(q){
+  return ordenadaDemanda + pendienteDemanda * q;
+}
+// Precio sobre la curva de oferta para una cantidad Q
+function precioOferta(q){
+  return pendienteOferta * q;
+}
+// Cantidad demandada para un precio P (despeje de la recta de demanda)
+function cantidadDemandada(p){
+  const q = (p - ordenadaDemanda) / pendienteDemanda;
+  return Math.min(Math.max(q, 0), CANTIDAD_MAXIMA);
+}
+// Cantidad ofrecida para un precio P (despeje de la recta de oferta)
+function cantidadOfrecida(p){
+  const q = p / pendienteOferta;
+  return Math.min(Math.max(q, 0), CANTIDAD_MAXIMA);
+}
+
+
+/* -----------------------------------------------------------------
+   4. FUNCIONES DE ESCALA
+   -----------------------------------------------------------------
+   Convierten valores económicos (cantidad, precio) en coordenadas
+   de píxeles dentro del viewBox del SVG.
+   ----------------------------------------------------------------- */
+function escalaX(cantidad){
+  return SVG.margenIzq + (cantidad / CANTIDAD_MAXIMA) * SVG.anchoGrafico;
+}
+function escalaY(precio){
+  return SVG.margenSup + SVG.altoGrafico - (precio / precioEjeMax) * SVG.altoGrafico;
+}
+
+// Calcula un "paso" prolijo para las marcas del eje de precios
+// (1, 2, 5, 10, 20, 50, 100, ... según la escala).
+function pasoEjePrecio(maximo){
+  const pasoAprox = maximo / 8;
+  const potencia = Math.pow(10, Math.floor(Math.log10(pasoAprox)));
+  const residuo = pasoAprox / potencia;
+  if(residuo < 1.5) return potencia;
+  if(residuo < 3.5) return 2 * potencia;
+  if(residuo < 7.5) return 5 * potencia;
+  return 10 * potencia;
+}
+
+
+/* -----------------------------------------------------------------
+   5. DIBUJO DEL GRÁFICO
+   ----------------------------------------------------------------- */
+function dibujarGrafico(){
+  let svg = '';
+
+  // --- Grilla y marcas del eje X (cantidad), de 0 a 100 cada 10 ---
+  // LOOP 1: recorre las marcas del eje de cantidades
+  for(let q = 0; q <= CANTIDAD_MAXIMA; q += 10){
+    const x = escalaX(q);
+    svg += `<line x1="${x}" y1="${SVG.margenSup}" x2="${x}" y2="${SVG.alto - SVG.margenInf}"
+              stroke="#E3ECF4" stroke-width="1"/>`;
+    svg += `<text class="etiqueta-eje" x="${x}" y="${SVG.alto - SVG.margenInf + 18}"
+              text-anchor="middle">${q}</text>`;
+  }
+
+  // --- Grilla y marcas del eje Y (precio) ---
+  // LOOP 2: recorre las marcas del eje de precios usando un paso prolijo
+  const paso = pasoEjePrecio(precioEjeMax);
+  for(let p = 0; p <= precioEjeMax; p += paso){
+    const y = escalaY(p);
+    svg += `<line x1="${SVG.margenIzq}" y1="${y}" x2="${SVG.ancho - SVG.margenDer}" y2="${y}"
+              stroke="#E3ECF4" stroke-width="1"/>`;
+    svg += `<text class="etiqueta-eje" x="${SVG.margenIzq - 10}" y="${y + 4}"
+              text-anchor="end">${Math.round(p).toLocaleString('es-AR')}</text>`;
+  }
+
+  // --- Ejes principales ---
+  svg += `<line x1="${SVG.margenIzq}" y1="${SVG.margenSup}" x2="${SVG.margenIzq}" y2="${SVG.alto - SVG.margenInf}"
+            stroke="#2B3445" stroke-width="2"/>`;
+  svg += `<line x1="${SVG.margenIzq}" y1="${SVG.alto - SVG.margenInf}" x2="${SVG.ancho - SVG.margenDer}" y2="${SVG.alto - SVG.margenInf}"
+            stroke="#2B3445" stroke-width="2"/>`;
+
+  // Títulos de los ejes
+  svg += `<text class="titulo-eje" x="${SVG.margenIzq + SVG.anchoGrafico/2}" y="${SVG.alto - 12}"
+            text-anchor="middle">Cantidad (Q)</text>`;
+  svg += `<text class="titulo-eje" x="${SVG.margenIzq}" y="16"
+            text-anchor="middle">Precio ($)</text>`;
+
+  // --- Curva de DEMANDA: de (0, ordenadaDemanda) a (100, 0) ---
+  svg += `<line x1="${escalaX(0)}" y1="${escalaY(precioDemanda(0))}"
+                 x2="${escalaX(CANTIDAD_MAXIMA)}" y2="${escalaY(precioDemanda(CANTIDAD_MAXIMA))}"
+                 stroke="var(--demanda)" stroke-width="3"/>`;
+
+  // --- Curva de OFERTA: de (0, 0) a (100, precioOferta(100)) ---
+  svg += `<line x1="${escalaX(0)}" y1="${escalaY(0)}"
+                 x2="${escalaX(CANTIDAD_MAXIMA)}" y2="${escalaY(precioOferta(CANTIDAD_MAXIMA))}"
+                 stroke="var(--oferta)" stroke-width="3"/>`;
+
+  // --- Etiquetas "Demanda" y "Oferta" al costado de cada curva,
+  //     cerca del borde derecho del gráfico, sin cruzar la línea ---
+  const qEtiqueta = 96;
+  const xEtiqueta = SVG.ancho - SVG.margenDer - 4;
+
+  svg += `<text class="anotacion" fill="var(--demanda)" text-anchor="end"
+            x="${xEtiqueta}" y="${escalaY(precioDemanda(qEtiqueta)) - 10}">Demanda</text>`;
+
+  svg += `<text class="anotacion" fill="var(--oferta)" text-anchor="end"
+            x="${xEtiqueta}" y="${escalaY(precioOferta(qEtiqueta)) + 18}">Oferta</text>`;
+
+  // --- Punto de equilibrio (E) ---
+  const ex = escalaX(Qeq);
+  const ey = escalaY(Peq);
+  svg += `<line x1="${ex}" y1="${ey}" x2="${ex}" y2="${SVG.alto - SVG.margenInf}"
+            stroke="var(--equilibrio)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  svg += `<line x1="${SVG.margenIzq}" y1="${ey}" x2="${ex}" y2="${ey}"
+            stroke="var(--equilibrio)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  svg += `<circle cx="${ex}" cy="${ey}" r="6" fill="var(--equilibrio)" stroke="#fff" stroke-width="2"/>`;
+  svg += `<text class="titulo-eje" fill="var(--eq-txt)" x="${ex + 10}" y="${ey - 10}">E (${Qeq}, ${Peq.toLocaleString('es-AR')})</text>`;
+
+  // --- Línea y marcadores del precio actual (slider) ---
+  svg += dibujarLineaPrecioActual();
+
+  elSvg.innerHTML = svg;
+}
+
+// Dibuja la línea horizontal del precio elegido en el slider, junto con
+// los puntos donde esa línea corta a la demanda (Qd) y a la oferta (Qs).
+function dibujarLineaPrecioActual(){
+  if(!modeloListo) return '';
+
+  const precioActual = Number(elSlider.value);
+  const y = escalaY(precioActual);
+  let svg = '';
+
+  // Línea horizontal punteada del precio actual
+  svg += `<line x1="${SVG.margenIzq}" y1="${y}" x2="${SVG.ancho - SVG.margenDer}" y2="${y}"
+            stroke="#2B3445" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.6"/>`;
+
+  const qd = cantidadDemandada(precioActual);
+  const qs = cantidadOfrecida(precioActual);
+
+  // Marcador sobre la curva de demanda (Qd)
+  svg += `<circle cx="${escalaX(qd)}" cy="${y}" r="5" fill="var(--demanda)" stroke="#fff" stroke-width="1.5"/>`;
+  // Marcador sobre la curva de oferta (Qs)
+  svg += `<circle cx="${escalaX(qs)}" cy="${y}" r="5" fill="var(--oferta)" stroke="#fff" stroke-width="1.5"/>`;
+
+  return svg;
+}
+
+
+/* -----------------------------------------------------------------
+   6. SLIDER DE PRECIO Y LEYENDA DINÁMICA
+   ----------------------------------------------------------------- */
+
+// Configura el rango del slider en función del modelo calculado:
+// recorre desde 0 hasta precioEjeMax (todo el eje de precios visible),
+// arrancando en el precio de equilibrio.
+function configurarSlider(){
+  elSlider.min = 0;
+  elSlider.max = Math.round(precioEjeMax);
+  // Paso fijo de 1: así cualquier precio entero -incluido el de equilibrio
+  // que ingresó el alumno- es un valor que el slider puede alcanzar
+  // exactamente (con las flechas del teclado se ajusta de a $1).
+  elSlider.step = 1;
+  elSlider.value = Peq;
+  elSlider.disabled = false;
+}
+
+// Se ejecuta cada vez que el alumno mueve el slider.
+function actualizarSimulacion(){
+  if(!modeloListo) return;
+
+  const precioActual = Number(elSlider.value);
+  elLblPrecio.textContent = '$ ' + precioActual.toLocaleString('es-AR');
+
+  // Redibuja el gráfico (curvas + línea de precio actual)
+  dibujarGrafico();
+
+  // Calcula cantidades demandada/ofrecida a ese precio
+  const qd = cantidadDemandada(precioActual);
+  const qs = cantidadOfrecida(precioActual);
+
+  // Tolerancia para considerar que estamos "en" el equilibrio
+  const tolerancia = Math.max(1, precioEjeMax * 0.004);
+
+  let clase, titulo, texto;
+
+  if(Math.abs(precioActual - Peq) <= tolerancia){
+    clase = 'equilibrio';
+    titulo = 'Equilibrio de mercado';
+    texto = `A este precio la cantidad demandada y la cantidad ofrecida son iguales
+             (Q = ${Qeq}). El mercado está en equilibrio: no hay incentivos para que
+             el precio suba ni para que baje.`;
+  } else if(precioActual < Peq){
+    clase = 'escasez';
+    titulo = 'Escasez';
+    texto = `Al ser el precio menor, las personas demandan más unidades de las que
+             se ofrecen. La cantidad demandada (${Math.round(qd)}) supera a la cantidad
+             ofrecida (${Math.round(qs)}): faltan productos en el mercado.`;
+  } else {
+    clase = 'excedente';
+    titulo = 'Excedente de oferta';
+    texto = `Al ser el precio mayor, hay más cantidad de productos disponibles que
+             compradores dispuestos a pagar ese precio. La cantidad ofrecida
+             (${Math.round(qs)}) supera a la cantidad demandada (${Math.round(qd)}):
+             sobran productos en el mercado.`;
+  }
+
+  elLeyenda.className = 'leyenda ' + clase;
+  elLeyendaTexto.innerHTML = `<h3>${titulo}</h3><p>${texto}</p>`;
+}
+
+
+/* -----------------------------------------------------------------
+   7. EVENTOS
+   ----------------------------------------------------------------- */
+
+// Botón "Generar gráfico": valida, calcula el modelo, configura el
+// slider y dibuja todo por primera vez.
+elBtnGenerar.addEventListener('click', () => {
+  if(!validarEntradas()) return;
+
+  // Muestra el nombre del producto como título arriba del gráfico
+  elTituloMercado.textContent = `Mercado de ${nombreProducto}`;
+  elTituloMercado.classList.remove('vacio');
+
+  calcularModelo();
+  modeloListo = true;
+  configurarSlider();
+  actualizarSimulacion();
+});
+
+// Slider de precio: cada vez que se mueve, se recalcula y redibuja.
+elSlider.addEventListener('input', actualizarSimulacion);
+
+// Dibuja el gráfico vacío (solo ejes) al cargar la página
+(function dibujarEjesIniciales(){
+  Peq = 1; Qeq = 1; // valores ficticios solo para que las funciones no rompan
+  precioEjeMax = 100;
+  pendienteDemanda = -1; ordenadaDemanda = 100;
+  pendienteOferta = 1;
+  dibujarGrafico();
+  modeloListo = false; // pero no se muestra la línea de precio actual
+})();
+</script>
+</body>
+</html>
